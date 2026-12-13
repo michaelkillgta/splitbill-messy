@@ -1,6 +1,5 @@
 import re
 
-
 PAISE_PER_RUPEE = 100
 _MONEY = re.compile(r"([0-9]+)\.([0-9]{2})")
 

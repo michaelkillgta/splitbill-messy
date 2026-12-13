@@ -17,7 +17,9 @@ def _whole_rupee_amount(value):
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if amount == 0 or amount % PAISE_PER_RUPEE:
-        raise HTTPException(status_code=422, detail="Amount must be a positive whole number of rupees")
+        raise HTTPException(
+            status_code=422, detail="Amount must be a positive whole number of rupees"
+        )
     return as_money(amount)
 
 
@@ -53,7 +55,9 @@ def _settlement_for(group):
         raise HTTPException(
             status_code=409,
             detail={
-                "message": "An expense has an invalid stored amount. Correct it before settling the group.",
+                "message": (
+                    "An expense has an invalid stored amount. Correct it before settling the group."
+                ),
                 "expense_id": exc.expense_id,
             },
         ) from exc

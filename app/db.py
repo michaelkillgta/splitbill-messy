@@ -2,7 +2,6 @@ import os
 import sqlite3
 from contextlib import closing
 
-
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS groups (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -60,7 +59,11 @@ def get_group(group_id):
         members = conn.execute(
             "SELECT name FROM members WHERE group_id = ? ORDER BY position", (group_id,)
         ).fetchall()
-    return {"id": row["id"], "name": row["name"], "participants": [item["name"] for item in members]}
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "participants": [item["name"] for item in members],
+    }
 
 
 def insert_expense(group_id, payer, amount, description, participants):
@@ -85,7 +88,8 @@ def list_expenses(group_id):
         ).fetchall()
         for row in rows:
             shares = conn.execute(
-                "SELECT name FROM expense_shares WHERE expense_id = ? ORDER BY position", (row["id"],)
+                "SELECT name FROM expense_shares WHERE expense_id = ? ORDER BY position",
+                (row["id"],),
             ).fetchall()
             expenses.append({**dict(row), "participants": [share["name"] for share in shares]})
     return expenses
