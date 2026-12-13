@@ -1,14 +1,10 @@
-from functools import wraps
+from fastapi import HTTPException
 
-from fastapi.responses import JSONResponse
+from app.db import get_group
 
 
-def swallow(fn):
-    @wraps(fn)
-    def inner(*args, **kwargs):
-        try:
-            return fn(*args, **kwargs)
-        except Exception:
-            return JSONResponse(status_code=500, content={"detail": "something broke"})
-
-    return inner
+def group_or_404(group_id: int):
+    group = get_group(group_id)
+    if group is None:
+        raise HTTPException(status_code=404, detail="Group not found")
+    return group

@@ -77,7 +77,9 @@ A missing group is status **404**, which means "that group does not exist." A ba
 
 `O'Brien` is a real name. Store it with the apostrophe.
 
-An expense that lists nobody is split across every person in the group, in the group's order. Paying only for yourself creates no transfer.
+Leave out `participants` to split an expense across the whole group in the group's order. If you include it, list one
+or more distinct group members in the order you want to split the expense. Sending `[]` or `null` returns **422**.
+Paying only for yourself creates no transfer.
 
 Three of those rules have no starter test: an expense that leaves out participants, a person who is not in the group, and an empty name. Tests you write for them raise the coverage part of the score.
 

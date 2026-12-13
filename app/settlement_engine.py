@@ -1,43 +1,45 @@
-from app.currency_utils import as_money, round_rupees
+from collections import deque
+
+from app.currency_utils import PAISE_PER_RUPEE, as_money, parse_paise
+from app.models import transfer_payload
+
+
+class InvalidStoredAmount(ValueError):
+    def __init__(self, expense_id: int | None):
+        super().__init__(f"Expense {expense_id} has an invalid stored amount")
+        self.expense_id = expense_id
 
 
 def balances_for(expenses, members):
-    balances = {member: 0.0 for member in members}
+    balances = dict.fromkeys(members, 0)
     for expense in expenses:
-        amount = round_rupees(expense["amount"])
-        participants = expense["participants"] or list(members)
-        share = round(amount / len(participants), 2)
-        balances[expense["payer"]] = round(balances[expense["payer"]] + amount, 2)
-        for person in participants:
-            balances[person] = round(balances[person] - share, 2)
+        try:
+            amount = parse_paise(expense["amount"])
+        except ValueError as exc:
+            raise InvalidStoredAmount(expense.get("id")) from exc
+        participants = expense["participants"] or members
+        # Legacy expenses with paise still settle exactly, splitting to the nearest paise.
+        unit = 1 if amount % PAISE_PER_RUPEE else PAISE_PER_RUPEE
+        share, remainder = divmod(amount // unit, len(participants))
+        balances[expense["payer"]] += amount
+        for position, person in enumerate(participants):
+            extra = unit if position < remainder else 0
+            balances[person] -= share * unit + extra
     return balances
 
 
 def settle(expenses, members):
     balances = balances_for(expenses, members)
-    debtors = sorted(
-        ((round(-amount, 2), name) for name, amount in balances.items() if amount < -0.001)
-    )
-    creditors = sorted(
-        ((round(amount, 2), name) for name, amount in balances.items() if amount > 0.001)
-    )
+    debtors = deque(sorted((-amount, name) for name, amount in balances.items() if amount < 0))
+    creditors = deque(sorted((amount, name) for name, amount in balances.items() if amount > 0))
     transfers = []
-    i = 0
-    j = 0
-    while i < len(debtors) and j < len(creditors):
-        owed, debtor = debtors[i]
-        due, creditor = creditors[j]
-        paid = round(min(owed, due), 2)
-        rendered = as_money(paid)
-        if not isinstance(rendered, str):
-            rendered = f"{rendered:.2f}"
-        transfers.append({"from": debtor, "to": creditor, "amount": rendered})
-        owed = round(owed - paid, 2)
-        due = round(due - paid, 2)
-        debtors[i] = (owed, debtor)
-        creditors[j] = (due, creditor)
-        if owed <= 0:
-            i += 1
-        if due <= 0:
-            j += 1
+    while debtors and creditors:
+        owed, debtor = debtors.popleft()
+        due, creditor = creditors.popleft()
+        paid = min(owed, due)
+        transfers.append(transfer_payload(debtor, creditor, as_money(paid)))
+        if owed > paid:
+            debtors.appendleft((owed - paid, debtor))
+        if due > paid:
+            creditors.appendleft((due - paid, creditor))
     return transfers

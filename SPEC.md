@@ -10,9 +10,14 @@ Example. Asha pays `"100.00"` for Dev, Rhea, and Asha, in that order. Dev pays A
 
 `POST /groups` with `name` and `participants` returns `201` and `{id, name, participants}`.
 
-`POST /groups/{id}/expenses` with `payer`, `amount`, `description`, and optional `participants` returns `201`. Omitted participants means the whole group, in the group's order.
+`POST /groups/{id}/expenses` with `payer`, `amount`, `description`, and optional `participants` returns `201`.
+Omitting `participants` uses the whole group in the group's order. If supplied, `participants` must be a nonempty list
+of distinct group members in the order to split the expense. An explicit `[]` or `null` returns `422`.
 
 `GET /groups/{id}/settlement` returns `{transfers: [{from, to, amount}]}`.
+
+If a stored expense has an invalid amount, the settlement and summary endpoints return `409` with the expense ID in
+`detail.expense_id` so the record can be corrected.
 
 A missing group is `404`. A bad amount, an unknown person, or an empty name is `400` or `422`, never `500`.
 
